@@ -7,16 +7,32 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
 
   try {
-    const { model, body } = req.body;
-    const apiKey = process.env.GEMINI_KEY;
+    const { base64, mimeType, prompt } = req.body;
+    const apiKey = process.env.OPENROUTER_KEY;
     
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-    );
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`,
+        'HTTP-Referer': 'https://manga-translator.app',
+        'X-Title': 'Manga Translator'
+      },
+      body: JSON.stringify({
+        model: 'google/gemini-2.0-flash-exp:free',
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64}` } },
+            { type: 'text', text: prompt }
+          ]
+        }]
+      })
+    });
     
     const data = await response.json();
-    res.status(200).json(data);
+    const text = data.choices?.[0]?.message?.content || '';
+    res.status(200).json({ text });
   } catch(e) {
     res.status(500).json({ error: e.message });
   }
